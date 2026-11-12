@@ -11,6 +11,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "UNCS",
         "url": "https://uncs.info/",
         "width": 1280,
