@@ -4,7 +4,7 @@
   "description": "Capability for the main window",
   "windows": ["main"],
   "remote": {
-    "urls": ["https://test.uncs.info/*"]
+    "urls": ["https://uncs.info/*", "https://uncs.vip/*"]
   },
   "permissions": ["core:default", "opener:default", "notification:default"]
 }

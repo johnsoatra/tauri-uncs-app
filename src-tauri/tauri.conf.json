@@ -1,8 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "My Desktop App",
+  "productName": "UNCS",
+  "mainBinaryName": "UNCS",
   "version": "1.0.0",
-  "identifier": "com.yourcompany.myapp",
+  "identifier": "info.uncs.app",
   "build": {
     "frontendDist": "../web-assets"
   },
@@ -10,8 +11,8 @@
     "windows": [
       {
         "label": "main",
-        "title": "My Desktop App",
-        "url": "https://test.uncs.info/",
+        "title": "UNCS",
+        "url": "https://uncs.info/",
         "width": 1280,
         "height": 800,
         "minWidth": 900,
@@ -24,6 +25,18 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "publisher": "UNCS",
+    "copyright": "Copyright © 2026 UNCS. All rights reserved.",
+    "category": "SocialNetworking",
+    "shortDescription": "UNCS - chat with people, groups and channels",
+    "longDescription": "UNCS is a chat app for messaging with people, groups and channels, with desktop notifications.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
