@@ -128,6 +128,9 @@ pub fn show_notification(
             let shown = app.clone();
             let _ = app.run_on_main_thread(move || {
                 let _ = toast(&shown, &title, body.as_deref(), data, icon.as_deref());
+                if let Some(main) = window::main_window(&shown) {
+                    let _ = main.request_user_attention(Some(tauri::UserAttentionType::Critical));
+                }
             });
         });
         Ok(())
