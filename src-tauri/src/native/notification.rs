@@ -10,7 +10,7 @@
 
 use tauri::{AppHandle, Wry, plugin::TauriPlugin};
 
-use super::window;
+use super::{permissions, window};
 
 /// JavaScript injected into every page.
 const BRIDGE_SCRIPT: &str = include_str!("notification_bridge.js");
@@ -32,6 +32,9 @@ pub fn show_notification(
     body: Option<String>,
     data: Option<serde_json::Value>,
 ) -> Result<(), String> {
+    if !permissions::notifications_enabled() {
+        return Ok(());
+    }
     #[cfg(windows)]
     {
         use tauri_winrt_notification::Toast;

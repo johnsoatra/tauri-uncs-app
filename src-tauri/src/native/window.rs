@@ -5,10 +5,10 @@ use std::{collections::HashMap, fs};
 use serde::Deserialize;
 use tauri::{
     AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, utils::config::WindowConfig,
-    webview::NewWindowResponse,
+    webview::{NewWindowResponse, PageLoadEvent, PermissionResponse},
 };
 
-use super::links;
+use super::{links, permissions};
 
 /// Label of the main window (see `app.windows` in tauri.conf.json).
 pub const MAIN_WINDOW: &str = "main";
@@ -83,10 +83,26 @@ pub fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
         .cloned()
         .expect("main window missing from tauri.conf.json");
     apply_saved_state(app, &mut config);
-
+    let scale = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map_or(1.0, |monitor| monitor.scale_factor());
+    config.height += menu_bar_height(scale);
     let new_window_app = app.clone();
     let window = WebviewWindowBuilder::from_config(app, &config)?
         .theme(Some(tauri::Theme::Dark))
+        .menu(permissions::menu(app)?)
+        .on_menu_event(|window, event| permissions::on_menu_event(window.app_handle(), event))
+        .on_permission_request(|webview, _kind| {
+            permissions::watch_after_request(webview.app_handle());
+            PermissionResponse::Default
+        })
+        .on_page_load(|window, payload| {
+            if matches!(payload.event(), PageLoadEvent::Finished) {
+                permissions::refresh(window.app_handle());
+            }
+        })
         // target="_blank" / window.open: our own pages load in this window
         // (a separate window would have no access to the notification
         // bridge); everything else opens in the default browser.
@@ -113,7 +129,24 @@ pub fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
         .build()?;
     #[cfg(windows)]
     use_light_webview(&window);
+    permissions::apply_saved_sound(app);
     Ok(())
+}
+
+#[cfg(windows)]
+fn menu_bar_height(scale: f64) -> f64 {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetSystemMetricsForDpi(index: i32, dpi: u32) -> i32;
+    }
+    const SM_CYMENU: i32 = 15;
+    let dpi = (96.0 * scale).round() as u32;
+    f64::from(unsafe { GetSystemMetricsForDpi(SM_CYMENU, dpi) }) / scale
+}
+
+#[cfg(not(windows))]
+fn menu_bar_height(_scale: f64) -> f64 {
+    0.0
 }
 
 #[cfg(windows)]
