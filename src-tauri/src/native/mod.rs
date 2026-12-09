@@ -2,5 +2,4 @@
 
 pub mod links;
 pub mod notification;
-pub mod title_bar;
 pub mod window;

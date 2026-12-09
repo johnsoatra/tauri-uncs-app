@@ -1,16 +1,27 @@
 mod native;
 
-use native::{notification, title_bar, window};
+use native::{notification, window};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = builder.plugin(
+        tauri_plugin_window_state::Builder::default()
+            .skip_initial_state(window::MAIN_WINDOW)
+            .with_state_flags(
+                tauri_plugin_window_state::StateFlags::POSITION
+                    | tauri_plugin_window_state::StateFlags::SIZE
+                    | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+            )
+            .build(),
+    );
+    builder
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(notification::bridge_plugin())
         .setup(|app| {
             window::create_main_window(app.handle())?;
-            title_bar::apply(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![notification::show_notification])

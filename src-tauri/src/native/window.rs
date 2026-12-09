@@ -1,13 +1,58 @@
 //! The main application window.
 
+use std::{collections::HashMap, fs};
+
+use serde::Deserialize;
 use tauri::{
-    AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, webview::NewWindowResponse,
+    AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, utils::config::WindowConfig,
+    webview::NewWindowResponse,
 };
 
 use super::links;
 
 /// Label of the main window (see `app.windows` in tauri.conf.json).
 pub const MAIN_WINDOW: &str = "main";
+
+#[derive(Deserialize)]
+struct SavedState {
+    width: u32,
+    height: u32,
+    x: i32,
+    y: i32,
+    maximized: bool,
+}
+
+fn apply_saved_state(app: &AppHandle, config: &mut WindowConfig) {
+    let Ok(dir) = app.path().app_config_dir() else { return };
+    let Ok(text) = fs::read_to_string(dir.join(tauri_plugin_window_state::DEFAULT_FILENAME))
+    else {
+        return;
+    };
+    let Ok(mut states) = serde_json::from_str::<HashMap<String, SavedState>>(&text) else {
+        return;
+    };
+    let Some(state) = states.remove(MAIN_WINDOW) else { return };
+    if state.width == 0 || state.height == 0 {
+        return;
+    }
+    let Ok(monitors) = app.available_monitors() else { return };
+    let Some(monitor) = monitors.iter().find(|monitor| {
+        let origin = monitor.position();
+        let size = monitor.size();
+        state.x < origin.x + size.width as i32
+            && state.x + state.width as i32 > origin.x
+            && state.y < origin.y + size.height as i32
+            && state.y + state.height as i32 > origin.y
+    }) else {
+        return;
+    };
+    let scale = monitor.scale_factor();
+    config.x = Some(f64::from(state.x) / scale);
+    config.y = Some(f64::from(state.y) / scale);
+    config.width = f64::from(state.width) / scale;
+    config.height = f64::from(state.height) / scale;
+    config.maximized = state.maximized;
+}
 
 pub fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(MAIN_WINDOW)
@@ -29,7 +74,7 @@ pub fn focus_main_window(app: &AppHandle) {
 /// nothing inside the webview. Our own domains (see `links.rs`) load in this
 /// window; any other site opens in the default browser.
 pub fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
-    let config = app
+    let mut config = app
         .config()
         .app
         .windows
@@ -37,9 +82,11 @@ pub fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
         .find(|window| window.label == MAIN_WINDOW)
         .cloned()
         .expect("main window missing from tauri.conf.json");
+    apply_saved_state(app, &mut config);
 
     let new_window_app = app.clone();
     WebviewWindowBuilder::from_config(app, &config)?
+        .theme(Some(tauri::Theme::Light))
         // target="_blank" / window.open: our own pages load in this window
         // (a separate window would have no access to the notification
         // bridge); everything else opens in the default browser.
