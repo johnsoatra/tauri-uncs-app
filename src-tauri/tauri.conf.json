@@ -13,12 +13,12 @@
         "label": "main",
         "create": false,
         "title": "UNCS",
-        "url": "https://uncs.info/",
+        "url": "https://test.uncs.info/",
         "width": 1280,
         "height": 800,
         "minWidth": 900,
         "minHeight": 600,
-        "backgroundColor": "#f0eef5",
+        "backgroundColor": "#fff",
         "resizable": true,
         "fullscreen": false
       }

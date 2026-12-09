@@ -85,8 +85,8 @@ pub fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
     apply_saved_state(app, &mut config);
 
     let new_window_app = app.clone();
-    WebviewWindowBuilder::from_config(app, &config)?
-        .theme(Some(tauri::Theme::Light))
+    let window = WebviewWindowBuilder::from_config(app, &config)?
+        .theme(Some(tauri::Theme::Dark))
         // target="_blank" / window.open: our own pages load in this window
         // (a separate window would have no access to the notification
         // bridge); everything else opens in the default browser.
@@ -111,5 +111,21 @@ pub fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .build()?;
+    #[cfg(windows)]
+    use_light_webview(&window);
     Ok(())
+}
+
+#[cfg(windows)]
+fn use_light_webview(window: &WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT, ICoreWebView2_13,
+    };
+    use windows_core::Interface;
+    let _ = window.with_webview(|webview| unsafe {
+        let Ok(core) = webview.controller().CoreWebView2() else { return };
+        let Ok(core) = core.cast::<ICoreWebView2_13>() else { return };
+        let Ok(profile) = core.Profile() else { return };
+        let _ = profile.SetPreferredColorScheme(COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT);
+    });
 }

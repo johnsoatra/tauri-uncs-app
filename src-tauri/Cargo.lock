@@ -3362,6 +3362,8 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-window-state",
  "tauri-winrt-notification",
+ "webview2-com",
+ "windows-core",
 ]
 
 [[package]]
