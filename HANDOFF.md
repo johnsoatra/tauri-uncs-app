@@ -19,8 +19,10 @@ Read this first. It records what exists, why it is built that way, what the owne
 | `native/permissions.rs` | The "Permissions" menu (Windows-only). |
 | `native/notification.rs` | `show_notification` command: toast, icon download/cache, taskbar flash. |
 | `native/notification_bridge.js` | Injected into every page; replaces `ServiceWorkerRegistration.prototype.showNotification`. |
+| `native/updater.rs` | Self-update: checks GitHub Releases and adds an "Update to vX.Y.Z" item to the menu bar. |
 | `native/links.rs` | Own-domain links open in the same window; everything else opens in the default browser. |
 | `build.rs` | Declares the `show_notification` command (`AppManifest`). New app commands must be added here and to `capabilities/default.json`. |
+| `../.github/workflows/release.yml` | Manual "Release" workflow that builds, signs and publishes the installer and `latest.json` to GitHub Releases. |
 | `capabilities/default.json` | Remote URLs allowed to call commands: `test.uncs.info`, `test.uncs.vip`, `uncs.info`, `uncs.vip`. |
 | `icons/menu/*.png` | 16x16 white glyphs for the menu items (notifications, camera, microphone, sound). |
 
@@ -47,6 +49,15 @@ Read this first. It records what exists, why it is built that way, what the owne
 
 **Single instance.** `tauri-plugin-single-instance` is registered first in `lib.rs`; its callback calls `focus_main_window` (show, unminimize, focus). Verified: a second launch exits and the first window comes to the front. While the installed app runs, a debug build will just focus it and quit (same identifier).
 
+**Self-update** (`updater.rs`, `tauri-plugin-updater`).
+- Config: `plugins.updater.pubkey` (public half only) and endpoint `https://github.com/johnsoatra/tauri-uncs-app/releases/latest/download/latest.json` in `tauri.conf.json`; `bundle.createUpdaterArtifacts` is true. The repo is public, which the updater needs because it downloads anonymously.
+- Flow: a thread checks 15 s after start and every 6 h. If a newer version exists, an "Update to vX.Y.Z" item is appended to the window's menu bar. Clicking it downloads, shows "Downloading update N%" in the item text, verifies the signature, runs the NSIS installer and restarts. A failure sets the text to "Update failed, click to retry". The updater is driven from Rust only. No JS or capability grants it to the remote site.
+- **The private signing key is not in the repo and must never be.** It lives in the owner's possession and in the GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Losing it means installed apps can never update again. (The owner pasted an encrypted private key into the chat once. If you are asked about key hygiene, suggest regenerating with `npx tauri signer generate -w <file>` before the first release; only the `pubkey` line changes.)
+- **Release steps:** bump `version` in `tauri.conf.json`, commit and push, then run the "Release" workflow from the GitHub Actions tab. The release tag comes from that version (`v__VERSION__`), so the config is the single source of truth.
+- Because `createUpdaterArtifacts` is on, a local `npx tauri build` now fails unless `TAURI_SIGNING_PRIVATE_KEY` (and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) are set in the shell.
+- Apps installed before this code was released contain no updater. The first release made with it must be installed by hand once; later releases then update themselves.
+- Dev builds also run the check, so a debug exe can show the button once a newer release exists. It is harmless unless clicked.
+
 ## 4. Decisions already made. Do not redo or re-propose
 
 - **No custom title bar.** `title_bar.rs` and DWM caption colours were removed on purpose. Do not restore them. The title bar is the native dark one.
@@ -71,8 +82,10 @@ Read this first. It records what exists, why it is built that way, what the owne
 - **Red badge overlay** on the taskbar icon (count or dot, cleared on focus). Explicitly postponed ("wait for later"). The taskbar flash is already done.
 - **macOS and Linux:** wrap `permissions.rs`, the WebView2 parts of `window.rs`, and the Windows toast code in `#[cfg(windows)]`, and hide camera, mic and sound items elsewhere. Real WKWebView versions are a bigger job. Single-instance should work there but is untested. A `.dmg` needs a Mac plus signing and notarisation.
 - **Unverified:** an installed build (`npx tauri build`) end to end; a real chat message producing a toast with the avatar; clicking a toast after the thread change; the Notifications toggle suppressing toast and flash.
+- **Updater, unverified:** a real signed release (the GitHub workflow has never run), `latest.json` generation, and the actual download, install, replace and relaunch on a real machine. Verified locally against a fake server: the check, the menu button appearing, the progress text, rejection of a bad signature, retry, and no button when no newer version exists. To verify the install for real: publish 1.0.1, install it by hand, publish 1.0.2, and click the button.
 - The icon cache in `%LOCALAPPDATA%\info.uncs.app\notification-icons` is never pruned.
-- Uncommitted at the time of writing: the single-instance plugin (`lib.rs`, `Cargo.toml`, `Cargo.lock`), the config edits (URL `https://uncs.info/`, `backgroundColor #fff`, `mainBinaryName`, icon list), and this file.
+- Uncommitted at the time of writing: the single-instance plugin, the whole updater (`updater.rs`, `lib.rs`, `window.rs` hook, `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`, the workflow file) and this file. The owner still has to add the two GitHub secrets before the workflow can succeed.
+- Optional later: a "Check for updates" menu item, and a taskbar flash or toast when an update is found (today the button just appears).
 
 ## 7. Build and test recipes
 
@@ -82,4 +95,6 @@ Read this first. It records what exists, why it is built that way, what the owne
 - **Drive the page without the site UI:** launch with the env var `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`. A small Node 22 script can then call the DevTools `Runtime.evaluate` method with `ServiceWorkerRegistration.prototype.showNotification.call(null, 'title', {body:'x', icon:'<url or data URI>'})`.
 - **Screenshots:** `ffmpeg-static` installed with npm in a scratch folder, then `gdigrab` crops. Toasts appear in the bottom-right for about 5 s. Check the taskbar by cropping the bottom 56 px.
 - **Menu automation:** `PostMessage(hwnd, WM_SYSCOMMAND 0x112, SC_KEYMENU 0xF100, 0)` then `SendKeys {DOWN}` and `{ENTER}`. Minimise with `SendMessage(WM_SYSCOMMAND, SC_MINIMIZE 0xF020)`, because `ShowWindow` from another process did not work. To focus from a script, send an Alt key first, then `SetForegroundWindow`.
+- **Updater test without a release:** build a throwaway exe with `TAURI_CONFIG='{"plugins":{"updater":{"endpoints":["http://127.0.0.1:8099/latest.json"],"dangerousInsecureTransportProtocol":true}}}' cargo build`, and serve a `latest.json` from a tiny Node server. Its `version` must be higher than the app's, its `signature` fake (so the install is rejected and nothing runs), and its installer URL slow-streaming so progress shows. Then **rebuild without `TAURI_CONFIG`** so the exe stops pointing at localhost. Read the button state without any focus by calling `GetMenu`, `GetMenuStringW(..., MF_BYPOSITION)` and `GetMenuItemID` on the app's window, and click it with `PostMessage(hwnd, WM_COMMAND 0x111, id, 0)`.
+- **Never send keystrokes or mouse input unless the app is verified to be the foreground window** (`GetForegroundWindow` equals the app, and `WindowFromPoint`'s root equals the app). The owner works in VS Code at the same time, and a blind `SendKeys` once risked landing in their editor. Prefer posting messages straight to the window handle.
 - Environment quirks: Python is not installed. Wildcard `Remove-Item` in the scratchpad is blocked, so use fresh folders. `curl.exe` and Node 22 are available. Do not toggle camera or microphone in tests, because that changes the owner's real site permissions. Test Notifications or Sound and restore them.

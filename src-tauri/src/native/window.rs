@@ -8,7 +8,7 @@ use tauri::{
     webview::{NewWindowResponse, PageLoadEvent, PermissionResponse},
 };
 
-use super::{links, permissions};
+use super::{links, permissions, updater};
 
 /// Label of the main window (see `app.windows` in tauri.conf.json).
 pub const MAIN_WINDOW: &str = "main";
@@ -93,7 +93,11 @@ pub fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
     let window = WebviewWindowBuilder::from_config(app, &config)?
         .theme(Some(tauri::Theme::Dark))
         .menu(permissions::menu(app)?)
-        .on_menu_event(|window, event| permissions::on_menu_event(window.app_handle(), event))
+        .on_menu_event(|window, event| {
+            let app = window.app_handle();
+            updater::on_menu_event(app, &event);
+            permissions::on_menu_event(app, event);
+        })
         .on_permission_request(|webview, _kind| {
             permissions::watch_after_request(webview.app_handle());
             PermissionResponse::Default

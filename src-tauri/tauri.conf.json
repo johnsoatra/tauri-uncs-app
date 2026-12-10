@@ -24,8 +24,15 @@
       }
     ]
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY5MjdEN0JBMDdEN0VGQzAKUldUQTc5Y0h1dGNuYWZGOGYvSyt5QlNPMEs4MFRoSEU2c1pzaEFweHJTMkdJVDFrUzRHemEzODcK",
+      "endpoints": ["https://github.com/johnsoatra/tauri-uncs-app/releases/latest/download/latest.json"]
+    }
+  },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": ["nsis"],
     "publisher": "UNCS",
     "copyright": "Copyright © 2026 UNCS. All rights reserved.",

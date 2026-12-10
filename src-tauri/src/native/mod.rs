@@ -3,4 +3,5 @@
 pub mod links;
 pub mod notification;
 pub mod permissions;
+pub mod updater;
 pub mod window;

@@ -1,6 +1,6 @@
 mod native;
 
-use native::{notification, window};
+use native::{notification, updater, window};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -19,13 +19,15 @@ pub fn run() {
                         | tauri_plugin_window_state::StateFlags::MAXIMIZED,
                 )
                 .build(),
-        );
+        )
+        .plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(notification::bridge_plugin())
         .setup(|app| {
             window::create_main_window(app.handle())?;
+            updater::start(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![notification::show_notification])
