@@ -16,7 +16,7 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 use super::window::main_window;
 
 const UPDATE: &str = "update-install";
-const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
+const CHECK_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
 static INSTALLING: AtomicBool = AtomicBool::new(false);
 
