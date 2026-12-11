@@ -8,8 +8,10 @@
 //! - [`bridge_plugin`] injects `notification_bridge.js` into every page so the
 //!   site's `registration.showNotification` calls go through the command.
 
+#[cfg(any(windows, target_os = "macos"))]
+use std::path::PathBuf;
 #[cfg(windows)]
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use tauri::{AppHandle, Manager, Wry, plugin::TauriPlugin};
 
@@ -25,16 +27,22 @@ pub fn bridge_plugin() -> TauriPlugin<Wry> {
         .build()
 }
 
-#[cfg(windows)]
+#[cfg(target_os = "macos")]
+pub fn init(app: &AppHandle) {
+    super::mac_notify::init(app);
+}
+
+#[cfg(any(windows, target_os = "macos"))]
 fn icon_file(app: &AppHandle, url: &str) -> Option<PathBuf> {
     use base64::{Engine, engine::general_purpose::STANDARD};
     use std::{
         collections::hash_map::DefaultHasher,
         fs,
         hash::{Hash, Hasher},
-        os::windows::process::CommandExt,
         process::Command,
     };
+    #[cfg(windows)]
+    use std::os::windows::process::CommandExt;
     let dir = app.path().app_cache_dir().ok()?.join("notification-icons");
     let mut hasher = DefaultHasher::new();
     url.hash(&mut hasher);
@@ -48,11 +56,11 @@ fn icon_file(app: &AppHandle, url: &str) -> Option<PathBuf> {
     let bytes = if let Some(encoded) = url.strip_prefix("data:image/png;base64,") {
         STANDARD.decode(encoded).ok()?
     } else if url.starts_with("https://") || url.starts_with("http://") {
-        let output = Command::new("curl.exe")
-            .args(["-sSLf", "--max-time", "10", "--max-filesize", "5000000", url])
-            .creation_flags(0x0800_0000)
-            .output()
-            .ok()?;
+        let mut curl = Command::new(if cfg!(windows) { "curl.exe" } else { "curl" });
+        curl.args(["-sSLf", "--max-time", "10", "--max-filesize", "5000000", url]);
+        #[cfg(windows)]
+        curl.creation_flags(0x0800_0000);
+        let output = curl.output().ok()?;
         if !output.status.success() {
             return None;
         }
@@ -136,7 +144,16 @@ pub fn show_notification(
         Ok(())
     }
 
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        std::thread::spawn(move || {
+            let icon = icon.and_then(|url| icon_file(&app, &url));
+            super::mac_notify::show(&title, body.as_deref(), data.as_ref(), icon.as_deref());
+        });
+        Ok(())
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         use tauri_plugin_notification::NotificationExt;
 
