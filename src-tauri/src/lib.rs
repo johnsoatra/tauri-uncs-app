@@ -28,6 +28,8 @@ pub fn run() {
         .setup(|app| {
             window::create_main_window(app.handle())?;
             updater::start(app.handle());
+            #[cfg(target_os = "macos")]
+            notification::init(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![notification::show_notification])

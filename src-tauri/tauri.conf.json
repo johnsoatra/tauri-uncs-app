@@ -32,8 +32,8 @@
   },
   "bundle": {
     "active": true,
-    "createUpdaterArtifacts": true,
-    "targets": ["nsis"],
+    "createUpdaterArtifacts": false,
+    "targets": ["nsis", "dmg"],
     "publisher": "UNCS",
     "copyright": "Copyright © 2026 UNCS. All rights reserved.",
     "category": "SocialNetworking",
@@ -46,6 +46,10 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "macOS": {
+      "minimumSystemVersion": "10.15",
+      "signingIdentity": "-"
+    },
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
