@@ -13,8 +13,6 @@ use tauri::{
 };
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-use super::window::main_window;
-
 const UPDATE: &str = "update-install";
 const CHECK_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
@@ -61,8 +59,19 @@ async fn check(app: &AppHandle) {
         let _ = item.set_text(label);
         return;
     }
-    let Some(menu) = main_window(app).and_then(|window| window.menu()) else { return };
+    #[cfg(target_os = "macos")]
+    let menu = app.menu();
+    #[cfg(not(target_os = "macos"))]
+    let menu = super::window::main_window(app).and_then(|window| window.menu());
+    let Some(menu) = menu else { return };
     let Ok(item) = MenuItem::with_id(app, UPDATE, label, true, None::<&str>) else { return };
+    #[cfg(target_os = "macos")]
+    let _ = menu
+        .items()
+        .ok()
+        .and_then(|items| items.iter().find_map(|kind| kind.as_submenu().cloned()))
+        .map(|app_menu| app_menu.insert(&item, 1));
+    #[cfg(not(target_os = "macos"))]
     let _ = menu.append(&item);
     *slot = Some(item);
 }
