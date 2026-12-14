@@ -91,7 +91,7 @@ pub fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
     config.height += menu_bar_height(scale);
     let new_window_app = app.clone();
     let window = WebviewWindowBuilder::from_config(app, &config)?
-        .theme(Some(tauri::Theme::Dark))
+        .theme(if cfg!(windows) { Some(tauri::Theme::Dark) } else { None })
         .menu(permissions::menu(app)?)
         .on_menu_event(|window, event| {
             let app = window.app_handle();
